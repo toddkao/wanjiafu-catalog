@@ -20,7 +20,7 @@ header,aside,.product,.aisle,.empty,dialog,.secondary,.filters label,.profile,.c
 <button class="profile" id="profile">Customer · 訂購人 <span id="profileName">Set details</span></button>
 <button id="openCart" class="primary cartBtn">Shopping list <span id="cartCount">0</span></button></header>
 <div class="layout">
-<aside id="sidebar"><div class="source-tabs"><button id="sourceOnline" class="secondary active">Online shop</button><button id="sourceBulk" class="secondary">Full price sheet</button></div><div class="side-top"><div class="eyebrow">BROWSE</div><button id="refresh" class="small" title="Refresh catalog">↻</button></div><nav id="categories"></nav><div class="side-note"><b>Catalog prices</b><p>Online categories include live prices and product photos. The full price sheet may include items not listed online.</p><a href="https://3001805-wq.github.io/product-search/ufj.html" target="_blank" rel="noopener">Original store ↗</a></div></aside>
+<aside id="sidebar"><div class="source-tabs"><button id="sourceOnline" class="secondary active">Online shop</button><button id="sourceBulk" class="secondary">Full price sheet</button></div><div class="side-top"><div class="eyebrow">BROWSE</div><button id="refresh" class="small" title="Refresh catalog">↻</button></div><nav id="categories"></nav><div class="side-note"><b>Catalog prices</b><p id="translationCount" class="muted">Loading English dictionary…</p><p>Online categories include live prices and product photos. The full price sheet may include items not listed online.</p><a href="https://3001805-wq.github.io/product-search/ufj.html" target="_blank" rel="noopener">Original store ↗</a></div></aside>
 <main>
 <div class="hero"><div><div class="eyebrow">萬家福行動商店 · YOUR WEEKLY SHOP</div><h1>Find your next grocery haul.</h1><p>Browse the aisles, compare pack sizes, and send your shopping list on LINE.</p></div><div class="hero-count"><strong id="catalogCount">—</strong><span>price sheet groups</span><small id="status">Loading catalog…</small><small id="fxStatus">CAD rate loading…</small></div></div>
 <div id="notice" class="notice" hidden></div>
@@ -137,6 +137,12 @@ const searchPhraseRe=new RegExp([...searchChineseTerms.keys()].sort((a,b)=>b.len
 const searchableNameCache=new Map();
 function searchableEnglish(name){const key=normalizedName(name);if(searchableNameCache.has(key))return searchableNameCache.get(key);const exact=englishGuide(name,false)||'';let aliases=String(name).replace(searchPhraseRe,x=>' '+searchChineseTerms.get(x)+' ');const terms=new Set(searchWords(exact+' '+aliases+' '+name));searchableNameCache.set(key,terms);return terms}
 function groupMatchesQuery(g,q){if(!q.trim())return true;const terms=searchWords(q);if(!terms.length)return true;return g.items.some(i=>{const raw=(i.name+' '+i.bc+' '+i.id).normalize('NFKC').toLowerCase();const searchable=searchableEnglish(i.name);return terms.every(t=>hasHan(t)?raw.includes(t):/^\d+$/.test(t)?raw.includes(t)||searchable.has(t):searchable.has(t)||[...searchable].some(word=>word.startsWith(t)&&t.length>=4))})}
+async function loadEnglishDictionary(){
+ try{const r=await fetch('english-translations.json',{cache:'default',signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('Translation file unavailable');const data=await r.json();if(!data||Array.isArray(data)||typeof data!=='object')throw Error('Invalid translation dictionary');
+  let loaded=0;for(const [zh,en] of Object.entries(data)){if(typeof en!=='string'||!en.trim()||/[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]/u.test(en))continue;exactLookup.set(normalizedName(zh),en);loaded++}
+  searchableNameCache.clear();const badge=$('translationCount');if(badge)badge.textContent=fmt(exactLookup.size)+' complete English titles saved';applyFilters(false);renderCart();
+ }catch{const badge=$('translationCount');if(badge)badge.textContent=fmt(exactLookup.size)+' complete English titles saved'}
+}
 const promoLabels={bogo:'Buy 1, Get 1 Free · 買一送一',half:'Second Item 50% Off · 第二件五折'};
 const packLabel=n=>Number(n)===1?'Single':String(n)+'-pack';
 function displayProductName(name){const english=englishGuide(name);return english||name}
@@ -281,7 +287,7 @@ $('makeImage').onclick=async()=>{if(!cust){openCustomer();return}const items=Obj
 const fileName=()=> '萬家福購物車_'+new Date().toLocaleDateString('sv-SE')+'.png';
 $('download').onclick=()=>{if(!shotBlob)return;const u=URL.createObjectURL(shotBlob),a=document.createElement('a');a.href=u;a.download=fileName();a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)};
 $('share').onclick=async()=>{if(!shotBlob)return;try{const f=new File([shotBlob],fileName(),{type:'image/png'});if(navigator.canShare?.({files:[f]})){await navigator.share({files:[f],title:'萬家福行動商店購物車'});$('shareStatus').textContent='Share menu closed.'}else{$('shareStatus').textContent='Direct sharing is not supported by this browser. Download PNG, then attach it in your LINE chat.'}}catch(e){if(e.name!=='AbortError')$('shareStatus').textContent='Could not open share menu. Download the PNG and send it manually.'}};
-renderCart();renderNav();openOnlineCategory('all');loadCatalog();loadFx();if(!cust)setTimeout(()=>openCustomer(),250);
+renderCart();renderNav();openOnlineCategory('all');loadCatalog();loadFx();loadEnglishDictionary();if(!cust)setTimeout(()=>openCustomer(),250);
 
 </script>
 </body>
